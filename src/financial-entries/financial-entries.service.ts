@@ -1,3 +1,4 @@
+import { patientPaymentFields } from './patient-payment';
 import {
   BadRequestException,
   Injectable,
@@ -134,7 +135,7 @@ export class FinancialEntriesService {
       throw error;
     }
 
-    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    const payment = patientPaymentFields(dto, charged.amount);
 
     return this.prisma.financialEntry.create({
       data: {
@@ -145,9 +146,7 @@ export class FinancialEntriesService {
         surchargeAmount: charged.surchargeAmount,
         amount: charged.amount,
         receivedAmount: charged.amount,
-        paymentMethod: dto.paymentMethod,
-        paidAt,
-        notes: dto.notes,
+        ...payment,
         clinicalAppointmentId: appointment.id,
         items: { create: items },
       },
@@ -239,6 +238,13 @@ export class FinancialEntriesService {
     };
   }
 
+  async findReceipt(requestId: string) {
+    return this.prisma.financialEntry.findUnique({
+      where: { receiptRequestId: requestId },
+      include: financialEntryInclude,
+    });
+  }
+
   async findOne(id: number) {
     const entry = await this.prisma.financialEntry.findUnique({
       where: { id },
@@ -264,14 +270,22 @@ export class FinancialEntriesService {
       throw new BadRequestException(`Financial entry ${id} is not pending`);
     }
 
-    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    const discount = dto.discountAmount ?? 0;
+    const surcharge = dto.surchargeAmount ?? 0;
+    if (entry.amount.lessThan(discount)) {
+      throw new BadRequestException('O desconto excede o valor da parcela.');
+    }
+    const total = entry.amount.minus(discount).plus(surcharge);
+    const payment = patientPaymentFields(dto, total.toNumber());
     return this.prisma.financialEntry.update({
-      where: { id },
+      where: { id, status: FinancialEntryStatus.pending },
       data: {
         status: FinancialEntryStatus.paid,
-        receivedAmount: entry.amount,
-        paymentMethod: dto.paymentMethod,
-        paidAt,
+        amount: total,
+        discountAmount: entry.discountAmount.plus(discount),
+        surchargeAmount: entry.surchargeAmount.plus(surcharge),
+        receivedAmount: total,
+        ...payment,
       },
       include: financialEntryInclude,
     });

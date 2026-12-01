@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Matches,
   Min,
   MinLength,
 } from 'class-validator';
@@ -51,6 +52,12 @@ export class CreatePayableDto {
   @ApiProperty({ example: '2026-09-10' })
   @IsDateString()
   dueDate!: string;
+
+  @ApiPropertyOptional({ example: '2026-09-01' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  competenceDate?: string | null;
 
   @ApiPropertyOptional({ example: 'NF-12345' })
   @IsOptional()
@@ -95,6 +102,12 @@ export class UpdatePayableDto {
   @IsOptional()
   @IsDateString()
   dueDate?: string;
+
+  @ApiPropertyOptional({ example: '2026-09-01', nullable: true })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  @IsDateString({ strict: true })
+  competenceDate?: string | null;
 
   @ApiPropertyOptional({ example: 'NF-12345' })
   @IsOptional()

@@ -1,16 +1,9 @@
-import { PaymentMethod } from '@prisma/client';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import {
-  IsDateString,
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
+import { IsInt, Min } from 'class-validator';
+import { PatientPaymentDto } from '../../financial-entries/dto/financial-entry.dto';
 
-export class CreatePatientPackageDto {
+export class CreatePatientPackageDto extends PatientPaymentDto {
   @ApiProperty({ example: 1 })
   @Type(() => Number)
   @IsInt()
@@ -22,18 +15,4 @@ export class CreatePatientPackageDto {
   @IsInt()
   @Min(1)
   packageId!: number;
-
-  @ApiProperty({ enum: PaymentMethod })
-  @IsEnum(PaymentMethod)
-  paymentMethod!: PaymentMethod;
-
-  @ApiPropertyOptional({ example: '2026-10-01T15:00:00.000Z' })
-  @IsOptional()
-  @IsDateString()
-  paidAt?: string;
-
-  @ApiPropertyOptional({ example: 'Pacote pago na recepcao' })
-  @IsOptional()
-  @IsString()
-  notes?: string;
 }

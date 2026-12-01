@@ -997,6 +997,10 @@ model FinancialEntry {
   amount                Decimal               @db.Decimal(10, 2)
   receivedAmount        Decimal               @default(0) @map("received_amount") @db.Decimal(10, 2)
   paymentMethod         PaymentMethod?        @map("payment_method")
+  creditInstallmentCount Int?                  @map("credit_installment_count")
+  paymentReference      String?               @map("payment_reference") @db.VarChar(120)
+  receivingAccount      String?               @map("receiving_account") @db.VarChar(120)
+  receiptRequestId       String?               @unique @map("receipt_request_id") @db.Uuid
   paidAt                DateTime?             @map("paid_at") @db.Timestamp(3)
   notes                 String?               @db.Text
   clinicalAppointmentId Int?                  @unique @map("clinical_appointment_id")
@@ -1036,24 +1040,26 @@ model FinancialEntryItem {
 }
 
 model Payable {
-  id            Int                  @id @default(autoincrement())
-  supplierId    Int                  @map("supplier_id")
-  kind          PayableKind
-  description   String               @db.VarChar(255)
-  amount        Decimal              @db.Decimal(10, 2)
-  dueDate       DateTime             @map("due_date") @db.Date
-  invoiceNumber String?              @map("invoice_number") @db.VarChar(60)
-  notes         String?              @db.Text
-  status        PayableStatus        @default(pending)
-  paidAt        DateTime?            @map("paid_at") @db.Timestamp(3)
-  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamp(3)
-  supplier      Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
-  documents     FinancialDocument[]
-  financialExit FinancialExit?
+  id             Int                 @id @default(autoincrement())
+  supplierId     Int                 @map("supplier_id")
+  kind           PayableKind
+  description    String              @db.VarChar(255)
+  amount         Decimal             @db.Decimal(10, 2)
+  dueDate        DateTime            @map("due_date") @db.Date
+  competenceDate DateTime?           @map("competence_date") @db.Date
+  invoiceNumber  String?             @map("invoice_number") @db.VarChar(60)
+  notes          String?             @db.Text
+  status         PayableStatus       @default(pending)
+  paidAt         DateTime?           @map("paid_at") @db.Timestamp(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamp(3)
+  supplier       Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  documents      FinancialDocument[]
+  financialExit  FinancialExit?
 
   @@index([supplierId])
   @@index([status])
   @@index([dueDate])
+  @@index([competenceDate])
   @@map("payables")
 }
 

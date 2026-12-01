@@ -1,3 +1,5 @@
+import { patientPaymentFields } from '../financial-entries/patient-payment';
+import { PatientPaymentDto } from '../financial-entries/dto/financial-entry.dto';
 import {
   BadRequestException,
   Injectable,
@@ -64,7 +66,7 @@ type SubscriptionRecord = Prisma.BenefitSubscriptionGetPayload<{
 export class BenefitSubscriptionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateBenefitSubscriptionDto) {
+  async create(dto: CreateBenefitSubscriptionDto, receipt?: PatientPaymentDto) {
     const startsYmd = dto.startsAt.slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startsYmd)) {
       throw new BadRequestException('startsAt must be a calendar date');
@@ -107,6 +109,16 @@ export class BenefitSubscriptionsService {
       }),
     );
 
+    const adjustment = receipt?.discountAmount ?? 0;
+    const surcharge = receipt?.surchargeAmount ?? 0;
+    if (adjustment > amounts[0]) {
+      throw new BadRequestException('O desconto excede a primeira parcela.');
+    }
+
+    const firstAmount =
+      Math.round((amounts[0] - adjustment + surcharge) * 100) / 100;
+    const payment = receipt && patientPaymentFields(receipt, firstAmount);
+
     return this.prisma.$transaction(async (tx) => {
       const created = await tx.benefitSubscription.create({
         data: {
@@ -148,13 +160,19 @@ export class BenefitSubscriptionsService {
       await tx.financialEntry.createMany({
         data: amounts.map((amount, index) => ({
           type: FinancialEntryType.benefit_subscription,
-          status: FinancialEntryStatus.pending,
+          status:
+            index === 0 && payment
+              ? FinancialEntryStatus.paid
+              : FinancialEntryStatus.pending,
           grossAmount: amount,
-          discountAmount: 0,
-          surchargeAmount: 0,
-          amount,
-          receivedAmount: 0,
-          notes: `Cartão ${cardNumber} — parcela ${index + 1}/${dto.installmentCount}`,
+          discountAmount: index === 0 ? adjustment : 0,
+          surchargeAmount: index === 0 ? surcharge : 0,
+          amount: index === 0 ? firstAmount : amount,
+          receivedAmount: index === 0 && payment ? firstAmount : 0,
+          ...(index === 0 ? payment : undefined),
+          notes:
+            (index === 0 ? payment?.notes : undefined) ??
+            `Cartão ${cardNumber} — parcela ${index + 1}/${dto.installmentCount}`,
           benefitSubscriptionId: created.id,
           dueDate: ymdToUtcDate(dueYmd(startsYmd, index, dto.billingDay)),
           installmentNumber: index + 1,

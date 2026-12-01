@@ -39,6 +39,12 @@ npm run prisma:db:push
 npm run prisma:seed
 ```
 
+O comando abaixo reaplica as correções dos nomes no banco de desenvolvimento e preserva os registros e seus vínculos.
+
+```bash
+npm run prisma:seed -- -- --somente-nomes
+```
+
 Opcional (abrir Prisma Studio):
 
 ```bash

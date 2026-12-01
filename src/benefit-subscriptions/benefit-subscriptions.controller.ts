@@ -15,7 +15,6 @@ import { CLINICAL_STAFF_ROLES, STAFF_ROLES } from '../auth/roles';
 import { BenefitSubscriptionsService } from './benefit-subscriptions.service';
 import { AddBenefitDependentDto } from './dto/add-benefit-dependent.dto';
 import { CreateBenefitNoteDto } from './dto/create-benefit-note.dto';
-import { CreateBenefitSubscriptionDto } from './dto/create-benefit-subscription.dto';
 import { ListBenefitSubscriptionsQueryDto } from './dto/list-benefit-subscriptions-query.dto';
 
 @ApiTags('benefit-subscriptions')
@@ -25,16 +24,6 @@ export class BenefitSubscriptionsController {
   constructor(
     private readonly benefitSubscriptionsService: BenefitSubscriptionsService,
   ) {}
-
-  @Post()
-  @ApiOperation({
-    summary: 'Aderir um paciente a um plano do cartão',
-    description:
-      'Gera parcelas pendentes. A primeira soma adesão e taxa por dependente. O saldo dos benefícios é um snapshot do catálogo.',
-  })
-  create(@Body() dto: CreateBenefitSubscriptionDto) {
-    return this.benefitSubscriptionsService.create(dto);
-  }
 
   @Roles(...CLINICAL_STAFF_ROLES)
   @Get()

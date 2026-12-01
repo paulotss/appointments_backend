@@ -1,3 +1,4 @@
+import { patientPaymentFields } from '../financial-entries/patient-payment';
 import {
   BadRequestException,
   Injectable,
@@ -64,7 +65,9 @@ export class PatientPackagesService {
       },
     });
     if (!catalog) {
-      throw new NotFoundException(`Procedure package ${dto.packageId} not found`);
+      throw new NotFoundException(
+        `Procedure package ${dto.packageId} not found`,
+      );
     }
     if (!catalog.isActive) {
       throw new BadRequestException(
@@ -98,11 +101,18 @@ export class PatientPackagesService {
       0,
     );
 
+    if ((dto.discountAmount ?? 0) > Math.round(prepaidAmount * 100) / 100) {
+      throw new BadRequestException('O desconto excede o valor do pacote.');
+    }
+
     let charged: ReturnType<typeof computeChargedAmount>;
     try {
       charged = computeChargedAmount({
         grossAmount,
-        discountAmount: grossAmount - prepaidAmount,
+        discountAmount:
+          Math.round((grossAmount - prepaidAmount) * 100) / 100 +
+          (dto.discountAmount ?? 0),
+        surchargeAmount: dto.surchargeAmount,
       });
     } catch (error) {
       if (error instanceof MoneyError) {
@@ -111,7 +121,7 @@ export class PatientPackagesService {
       throw error;
     }
 
-    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    const payment = patientPaymentFields(dto, charged.amount);
 
     return this.prisma.$transaction(async (tx) => {
       const assigned = await tx.patientPackage.create({
@@ -136,12 +146,10 @@ export class PatientPackagesService {
           status: FinancialEntryStatus.paid,
           grossAmount: charged.grossAmount,
           discountAmount: charged.discountAmount,
-          surchargeAmount: 0,
+          surchargeAmount: charged.surchargeAmount,
           amount: charged.amount,
           receivedAmount: charged.amount,
-          paymentMethod: dto.paymentMethod,
-          paidAt,
-          notes: dto.notes,
+          ...payment,
           patientPackageId: assigned.id,
           items: {
             create: snapshotItems.map((item) => ({
@@ -188,7 +196,9 @@ export class PatientPackagesService {
   async cancel(id: number) {
     const record = await this.findOne(id);
     if (record.status === PatientPackageStatus.cancelled) {
-      throw new BadRequestException(`Patient package ${id} is already cancelled`);
+      throw new BadRequestException(
+        `Patient package ${id} is already cancelled`,
+      );
     }
     if (record.items.some((item) => item.usedQuantity > 0)) {
       throw new BadRequestException(

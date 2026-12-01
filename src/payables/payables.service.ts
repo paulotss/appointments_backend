@@ -87,6 +87,9 @@ export class PayablesService {
         description: dto.description,
         amount: dto.amount,
         dueDate: new Date(dto.dueDate),
+        ...(dto.competenceDate && {
+          competenceDate: new Date(dto.competenceDate),
+        }),
         invoiceNumber: dto.invoiceNumber,
         notes: dto.notes,
       },
@@ -148,6 +151,11 @@ export class PayablesService {
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.amount !== undefined && { amount: dto.amount }),
         ...(dto.dueDate !== undefined && { dueDate: new Date(dto.dueDate) }),
+        ...(dto.competenceDate !== undefined && {
+          competenceDate: dto.competenceDate
+            ? new Date(dto.competenceDate)
+            : null,
+        }),
         ...(dto.invoiceNumber !== undefined && {
           invoiceNumber: dto.invoiceNumber,
         }),

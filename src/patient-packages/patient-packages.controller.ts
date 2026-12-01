@@ -11,7 +11,6 @@ import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CLINICAL_STAFF_ROLES, STAFF_ROLES } from '../auth/roles';
 
-import { CreatePatientPackageDto } from './dto/create-patient-package.dto';
 import { ListPatientPackagesQueryDto } from './dto/list-patient-packages-query.dto';
 import { PatientPackagesService } from './patient-packages.service';
 
@@ -19,17 +18,9 @@ import { PatientPackagesService } from './patient-packages.service';
 @Roles(...STAFF_ROLES)
 @Controller('patient-packages')
 export class PatientPackagesController {
-  constructor(private readonly patientPackagesService: PatientPackagesService) {}
-
-  @Post()
-  @ApiOperation({
-    summary: 'Atribuir pacote a um paciente',
-    description:
-      'Cobra o pacote inteiro (entrada financeira paga) e congela quantidade e valor com desconto.',
-  })
-  create(@Body() dto: CreatePatientPackageDto) {
-    return this.patientPackagesService.create(dto);
-  }
+  constructor(
+    private readonly patientPackagesService: PatientPackagesService,
+  ) {}
 
   @Roles(...CLINICAL_STAFF_ROLES)
   @Get()

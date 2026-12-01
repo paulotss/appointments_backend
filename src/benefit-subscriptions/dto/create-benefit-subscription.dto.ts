@@ -1,8 +1,11 @@
+import { PatientPaymentDto } from '../../financial-entries/dto/financial-entry.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayUnique,
   IsArray,
+  IsDefined,
+  ValidateNested,
   IsDateString,
   IsInt,
   IsOptional,
@@ -56,4 +59,11 @@ export class CreateBenefitSubscriptionDto {
   @IsInt({ each: true })
   @Min(1, { each: true })
   dependentPatientIds?: number[];
+}
+
+export class ReceiveBenefitSubscriptionDto extends CreateBenefitSubscriptionDto {
+  @ValidateNested()
+  @IsDefined()
+  @Type(() => PatientPaymentDto)
+  payment!: PatientPaymentDto;
 }

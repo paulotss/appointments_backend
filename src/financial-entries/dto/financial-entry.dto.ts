@@ -14,15 +14,37 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
+  Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 
-export class CreatePrivateFinancialEntryDto {
-  @ApiProperty({ example: 1 })
-  @Type(() => Number)
+export class PatientPaymentDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  paymentReference?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  receivingAccount?: string;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  expectedAmount?: number;
+
+  @IsOptional()
+  @IsUUID('4')
+  receiptRequestId?: string;
+
+  @IsOptional()
   @IsInt()
   @Min(1)
-  clinicalAppointmentId!: number;
+  @Max(24)
+  creditInstallmentCount?: number;
 
   @ApiProperty({ enum: PaymentMethod })
   @IsEnum(PaymentMethod)
@@ -53,16 +75,15 @@ export class CreatePrivateFinancialEntryDto {
   notes?: string;
 }
 
-export class ReceiveBenefitInstallmentDto {
-  @ApiProperty({ enum: PaymentMethod })
-  @IsEnum(PaymentMethod)
-  paymentMethod!: PaymentMethod;
-
-  @ApiPropertyOptional({ example: '2026-10-10T15:00:00.000Z' })
-  @IsOptional()
-  @IsDateString()
-  paidAt?: string;
+export class CreatePrivateFinancialEntryDto extends PatientPaymentDto {
+  @ApiProperty({ example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  clinicalAppointmentId!: number;
 }
+
+export class ReceiveBenefitInstallmentDto extends PatientPaymentDto {}
 
 export class ListFinancialEntriesQueryDto {
   @ApiPropertyOptional({ enum: FinancialEntryType })

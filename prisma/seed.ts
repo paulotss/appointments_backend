@@ -17,6 +17,58 @@ import { Pool } from 'pg';
 
 const SAO_PAULO_TZ = 'America/Sao_Paulo';
 
+const SEED_NAMES = {
+  generalClinic: { previous: 'CLINICO GERAL', current: 'CLÍNICO GERAL' },
+  officeCategory: {
+    previous: 'MATERIAL DE ESCRITORIO',
+    current: 'MATERIAL DE ESCRITÓRIO',
+  },
+  pharmacySector: { previous: 'FARMACIA', current: 'FARMÁCIA' },
+  inactiveSector: { previous: 'DEPOSITO INATIVO', current: 'DEPÓSITO INATIVO' },
+  cabinet: { previous: 'ARMARIO B2', current: 'ARMÁRIO B2' },
+  needle: {
+    previous: 'AGULHA HIPODERMICA 25X7',
+    current: 'AGULHA HIPODÉRMICA 25X7',
+  },
+  handSanitizer: { previous: 'ALCOOL GEL 500ML', current: 'ÁLCOOL EM GEL 500ML' },
+  healthPlan: { previous: 'UNIMED SEED', current: 'UNIMED EXEMPLO' },
+  consultation: {
+    previous: 'CONSULTA CLINICA SEED',
+    current: 'CONSULTA CLÍNICA DE EXEMPLO',
+  },
+  ecg: { previous: 'ECG SEED', current: 'ECG DE EXEMPLO' },
+  physiotherapyPackage: { previous: 'FISIOTERAPY', current: 'FISIOTERAPIA' },
+};
+
+function renameSeedRecord({
+  previous,
+  current,
+}: {
+  previous: string;
+  current: string;
+}) {
+  return { where: { name: previous }, data: { name: current } };
+}
+
+async function localizeSeedNames(prisma: PrismaClient) {
+  const updates = await prisma.$transaction([
+    prisma.specialty.updateMany(renameSeedRecord(SEED_NAMES.generalClinic)),
+    prisma.category.updateMany(renameSeedRecord(SEED_NAMES.officeCategory)),
+    prisma.sector.updateMany(renameSeedRecord(SEED_NAMES.pharmacySector)),
+    prisma.sector.updateMany(renameSeedRecord(SEED_NAMES.inactiveSector)),
+    prisma.storageLocation.updateMany(renameSeedRecord(SEED_NAMES.cabinet)),
+    prisma.product.updateMany(renameSeedRecord(SEED_NAMES.needle)),
+    prisma.product.updateMany(renameSeedRecord(SEED_NAMES.handSanitizer)),
+    prisma.healthPlan.updateMany(renameSeedRecord(SEED_NAMES.healthPlan)),
+    prisma.procedure.updateMany(renameSeedRecord(SEED_NAMES.consultation)),
+    prisma.procedure.updateMany(renameSeedRecord(SEED_NAMES.ecg)),
+    prisma.procedurePackage.updateMany(
+      renameSeedRecord(SEED_NAMES.physiotherapyPackage),
+    ),
+  ]);
+  return updates.reduce((total, update) => total + update.count, 0);
+}
+
 type SlotTemplate = {
   hour: number;
   minute: number;
@@ -405,7 +457,7 @@ async function seedClinicalAppointmentsForCurrentWeek(
         index % 5 === 0
           ? 'Retorno. Trazer exames recentes'
           : index % 5 === 1
-            ? 'Paciente prefere periodo da manha'
+            ? 'Paciente prefere o período da manhã'
             : undefined;
       const authYmd = addDaysYmd(day.year, day.month, day.day, -5);
       const expYmd = addDaysYmd(authYmd.year, authYmd.month, authYmd.day, 45);
@@ -496,7 +548,7 @@ async function main() {
   const databaseUrl = process.env.DATABASE_URL;
 
   if (!databaseUrl) {
-    throw new Error('DATABASE_URL is not defined');
+    throw new Error('DATABASE_URL não está definida');
   }
 
   const pool = new Pool({ connectionString: databaseUrl });
@@ -504,6 +556,12 @@ async function main() {
   const prisma = new PrismaClient({ adapter });
 
   try {
+    const renamedCount = await localizeSeedNames(prisma);
+    if (process.argv.includes('--somente-nomes')) {
+      console.log(`Registros das seeds com nomes atualizados: ${renamedCount}`);
+      return;
+    }
+
     await prisma.clinicalEvolution.deleteMany();
     await prisma.patientClinicalChart.deleteMany();
     await prisma.patientFile.deleteMany();
@@ -562,7 +620,7 @@ async function main() {
 
     const specialties = await prisma.specialty.createManyAndReturn({
       data: [
-        { name: 'CLINICO GERAL', cbosCode: '225125' },
+        { name: SEED_NAMES.generalClinic.current, cbosCode: '225125' },
         { name: 'CARDIOLOGIA', cbosCode: '225142' },
         { name: 'DERMATOLOGIA', cbosCode: '223505' },
         { name: 'PSICOLOGIA', cbosCode: '251510' },
@@ -572,21 +630,21 @@ async function main() {
     const categories = await prisma.category.createManyAndReturn({
       data: [
         { name: 'MEDICAMENTOS' },
-        { name: 'MATERIAL DE ESCRITORIO' },
+        { name: SEED_NAMES.officeCategory.current },
         { name: 'HIGIENE' },
       ],
     });
 
     const sectors = await prisma.sector.createManyAndReturn({
       data: [
-        { name: 'FARMACIA', isActive: true },
+        { name: SEED_NAMES.pharmacySector.current, isActive: true },
         { name: 'ALMOXARIFADO', isActive: true },
-        { name: 'DEPOSITO INATIVO', isActive: false },
+        { name: SEED_NAMES.inactiveSector.current, isActive: false },
       ],
     });
 
     const storageLocations = await prisma.storageLocation.createManyAndReturn({
-      data: [{ name: 'PRATELEIRA A1' }, { name: 'ARMARIO B2' }],
+      data: [{ name: 'PRATELEIRA A1' }, { name: SEED_NAMES.cabinet.current }],
     });
 
     const adminUser = users.find((user) => user.usernameLogin === 'admin');
@@ -600,7 +658,7 @@ async function main() {
       (specialty) => specialty.name === 'PSICOLOGIA',
     );
     const generalClinic = specialties.find(
-      (specialty) => specialty.name === 'CLINICO GERAL',
+      (specialty) => specialty.name === SEED_NAMES.generalClinic.current,
     );
     const dermatology = specialties.find(
       (specialty) => specialty.name === 'DERMATOLOGIA',
@@ -609,12 +667,14 @@ async function main() {
       (category) => category.name === 'MEDICAMENTOS',
     );
     const officeCategory = categories.find(
-      (category) => category.name === 'MATERIAL DE ESCRITORIO',
+      (category) => category.name === SEED_NAMES.officeCategory.current,
     );
     const hygieneCategory = categories.find(
       (category) => category.name === 'HIGIENE',
     );
-    const pharmacySector = sectors.find((sector) => sector.name === 'FARMACIA');
+    const pharmacySector = sectors.find(
+      (sector) => sector.name === SEED_NAMES.pharmacySector.current,
+    );
     const warehouseSector = sectors.find(
       (sector) => sector.name === 'ALMOXARIFADO',
     );
@@ -622,7 +682,7 @@ async function main() {
       (location) => location.name === 'PRATELEIRA A1',
     );
     const cabinetB2 = storageLocations.find(
-      (location) => location.name === 'ARMARIO B2',
+      (location) => location.name === SEED_NAMES.cabinet.current,
     );
 
     if (
@@ -640,7 +700,7 @@ async function main() {
       !shelfA1 ||
       !cabinetB2
     ) {
-      throw new Error('Failed to create required seed references');
+      throw new Error('Não foi possível criar os cadastros básicos das seeds');
     }
 
     const cardiologist = await prisma.healthProfessional.create({
@@ -726,7 +786,7 @@ async function main() {
           isActive: true,
         },
         {
-          name: 'AGULHA HIPODERMICA 25X7',
+          name: SEED_NAMES.needle.current,
           sku: 'MED-AGU-25X7',
           categoryId: medicationsCategory.id,
           minimumStock: 24,
@@ -742,7 +802,7 @@ async function main() {
           isActive: true,
         },
         {
-          name: 'ALCOOL GEL 500ML',
+          name: SEED_NAMES.handSanitizer.current,
           sku: 'HYG-ALC-500',
           categoryId: hygieneCategory.id,
           minimumStock: 20,
@@ -766,7 +826,7 @@ async function main() {
     const paperA4 = products.find((product) => product.sku === 'OFF-PAP-A4');
 
     if (!dipirona || !paracetamol || !agulha || !paperA4) {
-      throw new Error('Failed to create required product seed references');
+      throw new Error('Não foi possível criar os produtos das seeds');
     }
 
     const suppliers = await prisma.supplier.createManyAndReturn({
@@ -797,7 +857,7 @@ async function main() {
     );
 
     if (!farmaBrasil || !papelariaNorte) {
-      throw new Error('Failed to create required supplier seed references');
+      throw new Error('Não foi possível criar os fornecedores das seeds');
     }
 
     const batches = await prisma.stockBatch.createManyAndReturn({
@@ -861,7 +921,7 @@ async function main() {
     const paperBatch = batches.find((batch) => batch.productId === paperA4.id);
 
     if (!dipironaBatch || !paperBatch) {
-      throw new Error('Failed to create required batch seed references');
+      throw new Error('Não foi possível criar os lotes das seeds');
     }
 
     await prisma.stockExit.createMany({
@@ -897,21 +957,21 @@ async function main() {
               id: 'msg-1',
               role: 'user',
               type: 'text',
-              text: 'Ola, gostaria de agendar uma consulta',
+              text: 'Olá, gostaria de agendar uma consulta',
               time: 1721490000,
             },
             {
               id: 'msg-2',
               role: 'assistant',
               type: 'text',
-              text: 'Claro! Qual especialidade voce precisa?',
+              text: 'Claro! De qual especialidade você precisa?',
               time: 1721490060,
             },
             {
               id: 'msg-3',
               role: 'user',
               type: 'text',
-              text: 'Clinico geral, pela manha',
+              text: 'Clínico geral, pela manhã',
               time: 1721490120,
             },
           ],
@@ -953,7 +1013,7 @@ async function main() {
               id: 'msg-1',
               role: 'user',
               type: 'text',
-              text: 'Quero informacoes sobre psicologia',
+              text: 'Quero informações sobre psicologia',
               time: 1721568000,
             },
           ],
@@ -966,7 +1026,7 @@ async function main() {
     );
 
     if (!mariaMessage) {
-      throw new Error('Failed to create required message seed references');
+      throw new Error('Não foi possível criar as mensagens das seeds');
     }
 
     await prisma.appointment.createMany({
@@ -980,7 +1040,7 @@ async function main() {
           scheduled: true,
           reason: 'Consulta inicial',
           specialtyId: generalClinic.id,
-          notes: 'Paciente prefere horario da manha',
+          notes: 'Paciente prefere o horário da manhã',
           attendantId: adminUser.id,
           messageId: mariaMessage.id,
         },
@@ -991,7 +1051,7 @@ async function main() {
           contactMethod: ContactMethod.phone,
           firstTime: false,
           scheduled: true,
-          reason: 'Retorno cardiologico',
+          reason: 'Retorno cardiológico',
           specialtyId: cardiology.id,
           notes: 'Levar exames anteriores',
           attendantId: attendantUser.id,
@@ -1003,9 +1063,9 @@ async function main() {
           contactMethod: ContactMethod.other,
           firstTime: true,
           scheduled: false,
-          reason: 'Triagem psicologica',
+          reason: 'Triagem psicológica',
           specialtyId: psychology.id,
-          notes: 'Contato via recepcao',
+          notes: 'Contato via recepção',
           attendantId: attendantUser.id,
         },
       ],
@@ -1027,10 +1087,12 @@ async function main() {
     });
 
     const seedPlan =
-      (await prisma.healthPlan.findFirst({ where: { name: 'UNIMED SEED' } })) ??
+      (await prisma.healthPlan.findFirst({
+        where: { name: SEED_NAMES.healthPlan.current },
+      })) ??
       (await prisma.healthPlan.create({
         data: {
-          name: 'UNIMED SEED',
+          name: SEED_NAMES.healthPlan.current,
           submissionDeadlineDays: 30,
           registroAns: '351033',
           providerCode: '99999',
@@ -1049,12 +1111,12 @@ async function main() {
 
     const consultaProcedure =
       (await prisma.procedure.findFirst({
-        where: { name: 'CONSULTA CLINICA SEED' },
+        where: { name: SEED_NAMES.consultation.current },
       })) ??
       (await prisma.procedure.create({
         data: {
           specialtyId: generalClinic.id,
-          name: 'CONSULTA CLINICA SEED',
+          name: SEED_NAMES.consultation.current,
           value: 150,
           tissGuideType: TissGuideType.consulta,
         },
@@ -1062,12 +1124,12 @@ async function main() {
 
     const sadtProcedure =
       (await prisma.procedure.findFirst({
-        where: { name: 'ECG SEED' },
+        where: { name: SEED_NAMES.ecg.current },
       })) ??
       (await prisma.procedure.create({
         data: {
           specialtyId: cardiology.id,
-          name: 'ECG SEED',
+          name: SEED_NAMES.ecg.current,
           value: 80,
           tissGuideType: TissGuideType.sp_sadt,
         },
@@ -1125,10 +1187,9 @@ async function main() {
       ecgPlanValue: 40.5,
     });
 
-    console.log('Seed executado com sucesso.');
-    console.log('Usuarios criados: admin / admin123, atendente / user123');
+    console.log('Seeds aplicadas com sucesso.');
     console.log(
-      `Agendamentos clinicos da semana atual: ${clinicalSeed.total} (plano_de_saude: ${clinicalSeed.healthPlan}, particular: ${clinicalSeed.private})`,
+      `Agendamentos clínicos da semana atual: ${clinicalSeed.total} (plano de saúde: ${clinicalSeed.healthPlan}, particular: ${clinicalSeed.private})`,
     );
   } finally {
     await prisma.$disconnect();
