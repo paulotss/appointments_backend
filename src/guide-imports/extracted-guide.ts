@@ -451,9 +451,7 @@ export function parseExtractedGuideJson(raw: string): ExtractedGuide {
 }
 
 export function suggestedGuideNumber(extracted: ExtractedGuide): string | null {
-  return (
-    extracted.guide.providerGuideNumber ?? extracted.guide.operatorGuideNumber
-  );
+  return extracted.guide.providerGuideNumber;
 }
 
 export function suggestedAuthorizationDate(

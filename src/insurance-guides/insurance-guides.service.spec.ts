@@ -15,7 +15,7 @@ function uniqueConstraintError(): Prisma.PrismaClientKnownRequestError {
   });
 }
 
-describe('InsuranceGuidesService guideNumber uniqueness', () => {
+describe('InsuranceGuidesService guide numbers', () => {
   const prisma = {
     healthPlan: { findUnique: jest.fn() },
     patient: { findUnique: jest.fn() },
@@ -53,6 +53,61 @@ describe('InsuranceGuidesService guideNumber uniqueness', () => {
     prisma.healthPlanProcedure.findMany.mockResolvedValue([
       { procedureId: 9, value: 80 },
     ]);
+  });
+
+  it('stores the operator number separately when creating a guide', async () => {
+    prisma.insuranceGuide.create.mockResolvedValue({ id: 10 });
+
+    await service.create({
+      healthPlanId: 1,
+      patientId: 2,
+      healthProfessionalId: 3,
+      executorCbosCode: '225125',
+      guideNumber: '000123',
+      operatorGuideNumber: ' 000789 ',
+      procedures: [{ procedureId: 9, authorizedQuantity: 1 }],
+    });
+
+    expect(prisma.insuranceGuide.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          guideNumber: '000123',
+          operatorGuideNumber: '000789',
+        }),
+      }),
+    );
+  });
+
+  it('updates, clears and preserves the operator number independently of the provider number', async () => {
+    const existing = {
+      id: 10,
+      guideNumber: '000123',
+      operatorGuideNumber: '000456',
+      healthPlanId: 1,
+      healthProfessionalId: 3,
+      tissGuideType: 'consulta',
+      procedures: [],
+      documents: [],
+    };
+    prisma.insuranceGuide.findUnique.mockResolvedValue(existing);
+    prisma.$transaction.mockImplementation(
+      async (callback: (client: typeof prisma) => Promise<unknown>) =>
+        callback(prisma),
+    );
+    prisma.insuranceGuide.update.mockImplementation(
+      async ({ data }) => ({ ...existing, ...data }),
+    );
+
+    for (const [dto, expectedNumber] of [
+      [{ operatorGuideNumber: ' 000789 ' }, '000789'],
+      [{ operatorGuideNumber: '   ' }, null],
+      [{ operatorGuideNumber: null }, null],
+      [{}, '000456'],
+    ] as const) {
+      const updated = await service.update(10, dto);
+      expect(updated.guideNumber).toBe('000123');
+      expect(updated.operatorGuideNumber).toBe(expectedNumber);
+    }
   });
 
   it('rejects create when guideNumber already exists', async () => {

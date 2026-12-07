@@ -148,15 +148,13 @@ export function completeExtractedGuideFromTranscript(
   const operatorGuideNumber =
     extracted.guide.operatorGuideNumber ??
     firstCapture(text, [
-      /n[uú]mero da guia(?:\s+(?:atribu[ií]do\s+)?pela\s+operadora|\s+na\s+operadora)?[^\d\n]{0,8}([0-9]{6,20})/i,
-      /(?:^|\n)\s*3\s*[-.)]?[^\d\n]{0,80}([0-9]{6,20})/i,
+      /\bguia[ \t]+(?:(?:atribu[ií]do[ \t]+)?pela|na|da)[ \t]+operadora[ \t:#-]*(?=[A-Z0-9./_-]*\d)([A-Z0-9][A-Z0-9./_-]{0,19})(?![A-Z0-9./_-])/i,
     ]);
 
   const providerGuideNumber =
     extracted.guide.providerGuideNumber ??
     firstCapture(text, [
-      /(?:n[ºo°]?\s*)?guia no prestador[^\d\n]{0,24}([0-9]{6,20})/i,
-      /(?:^|\n)\s*2\s*[-.)]?[^\d\n]{0,48}([0-9]{6,20})/i,
+      /\bguia[ \t]+(?:no|do)[ \t]+prestador[ \t:#-]*(?=[A-Z0-9./_-]*\d)([A-Z0-9][A-Z0-9./_-]{0,49})(?![A-Z0-9./_-])/i,
     ]);
 
   const attendanceDate =

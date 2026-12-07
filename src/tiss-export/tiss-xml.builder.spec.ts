@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { TissGuideType } from '@prisma/client';
 import { buildExportFiles, buildLoteXml, chunkGuides } from './tiss-xml.builder';
+import { TISS_VERSIONS } from '../common/tiss-version';
 import type { TissLotePayload } from './tiss-export.types';
 
 function hashFromXml(xml: string): string {
@@ -33,6 +34,7 @@ const basePayload: TissLotePayload = {
       id: 1,
       kind: TissGuideType.consulta,
       guideNumber: 'G-1',
+      operatorGuideNumber: null,
       cardNumber: '000111',
       authorizationDate: '2026-08-01',
       authorizationPassword: null,
@@ -99,6 +101,44 @@ describe('buildLoteXml', () => {
     const hash = xml.match(/<ans:hash>([a-f0-9]{32})<\/ans:hash>/)?.[1];
     expect(hash).toBe(hashFromXml(xml));
   });
+
+  it.each(TISS_VERSIONS)('exports both numbers in schema order for TISS %s', (tissVersion) => {
+    const payload = { ...basePayload, plan: { ...basePayload.plan, tissVersion } };
+    const guide = {
+      ...basePayload.guides[0]!,
+      guideNumber: '000123',
+      operatorGuideNumber: '000789',
+    };
+    const consulta = buildLoteXml({ ...payload, guides: [guide] });
+    const sadt = buildLoteXml({
+      ...payload,
+      guides: [{ ...guide, kind: TissGuideType.sp_sadt }],
+    });
+    const provider = '<ans:numeroGuiaPrestador>000123</ans:numeroGuiaPrestador>';
+    const operator = '<ans:numeroGuiaOperadora>000789</ans:numeroGuiaOperadora>';
+
+    expect(consulta).toContain(
+      provider + '</ans:cabecalhoConsulta>' + operator + '<ans:dadosBeneficiario>',
+    );
+    expect(sadt).toContain(
+      provider + '</ans:cabecalhoGuia><ans:dadosAutorizacao>' + operator + '<ans:dataAutorizacao>',
+    );
+    for (const xml of [consulta, sadt]) {
+      expect(xml).toContain('<ans:hash>' + hashFromXml(xml) + '</ans:hash>');
+    }
+  });
+
+  it.each([TissGuideType.consulta, TissGuideType.sp_sadt])(
+    'omits the optional operator number for %s',
+    (kind) => {
+      const xml = buildLoteXml({
+        ...basePayload,
+        guides: [{ ...basePayload.guides[0]!, kind }],
+      });
+      expect(xml).not.toContain('numeroGuiaOperadora');
+      expect(xml).toContain('<ans:hash>' + hashFromXml(xml) + '</ans:hash>');
+    },
+  );
 
   it('emits clinic CNPJ as codigoPrestadorNaOperadora when the plan has no provider code', () => {
     const xml = buildLoteXml({

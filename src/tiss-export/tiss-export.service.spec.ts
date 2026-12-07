@@ -122,7 +122,7 @@ describe('TissExportService.exportBatch', () => {
           'Clínica: informe o CNPJ com 14 dígitos.',
           'Clínica: informe o CNES com 7 dígitos.',
           'Plano: informe o registro ANS com 6 dígitos.',
-          'Guia #8: informe o número da guia.',
+          'Guia #8: informe o número da guia do prestador.',
           'Guia #8: paciente sem carteira deste plano.',
           'Guia #8: informe a UF do conselho do profissional.',
           'Guia #8: informe o CBO-S da especialidade CARDIOLOGIA (6 dígitos).',
@@ -147,6 +147,7 @@ describe('TissExportService.exportBatch', () => {
           insuranceGuide: {
             id: 8,
             guideNumber: 'G-1',
+            operatorGuideNumber: ' 000789 ',
             tissGuideType: TissGuideType.consulta,
             authorizationDate: new Date('2026-08-01T00:00:00.000Z'),
             patient: {
@@ -187,6 +188,8 @@ describe('TissExportService.exportBatch', () => {
     expect(file.filename).toContain('consulta');
     const xml = file.buffer.toString('utf8');
     expect(xml).toContain('<ans:guiaConsulta>');
+    expect(xml).toContain('<ans:numeroGuiaPrestador>G-1</ans:numeroGuiaPrestador>');
+    expect(xml).toContain('<ans:numeroGuiaOperadora>000789</ans:numeroGuiaOperadora>');
     expect(xml).toContain(
       '<ans:codigoPrestadorNaOperadora>99999</ans:codigoPrestadorNaOperadora>',
     );

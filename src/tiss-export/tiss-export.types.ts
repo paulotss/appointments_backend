@@ -35,6 +35,7 @@ export interface TissGuideData {
   id: number;
   kind: TissGuideKind;
   guideNumber: string;
+  operatorGuideNumber: string | null;
   cardNumber: string;
   authorizationDate: string;
   authorizationPassword: string | null;

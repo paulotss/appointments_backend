@@ -39,7 +39,7 @@ describe('GuideImportsService commit', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('forwards used quantity and the current user when committing', async () => {
+  it('forwards both guide numbers, used quantity and the current user when committing', async () => {
     prisma.healthPlan.findUnique.mockResolvedValue({ id: 1 });
     prisma.healthProfessional.findUnique.mockResolvedValue({ id: 2 });
     prisma.procedure.findMany.mockResolvedValue([{ id: 9 }]);
@@ -61,6 +61,8 @@ describe('GuideImportsService commit', () => {
       {
         healthPlanId: 1,
         healthProfessionalId: 2,
+        guideNumber: '000123',
+        operatorGuideNumber: '000789',
         executorCbosCode: '225125',
         procedures: [{ procedureId: 9, authorizedQuantity: 8, usedQuantity: 8 }],
         patient: { mode: 'existing', patientId: 3 },
@@ -71,6 +73,8 @@ describe('GuideImportsService commit', () => {
     expect(insuranceGuidesService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         patientId: 3,
+        guideNumber: '000123',
+        operatorGuideNumber: '000789',
         procedures: [{ procedureId: 9, authorizedQuantity: 8, usedQuantity: 8 }],
       }),
       tx,

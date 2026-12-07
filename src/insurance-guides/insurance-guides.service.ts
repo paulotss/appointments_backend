@@ -184,6 +184,11 @@ export class InsuranceGuidesService {
               createInsuranceGuideDto.guideNumber,
             ),
           }),
+          ...(createInsuranceGuideDto.operatorGuideNumber !== undefined && {
+            operatorGuideNumber: this.normalizeGuideNumber(
+              createInsuranceGuideDto.operatorGuideNumber,
+            ),
+          }),
           ...(createInsuranceGuideDto.status !== undefined && {
             status: createInsuranceGuideDto.status,
           }),
@@ -419,6 +424,11 @@ export class InsuranceGuidesService {
             ...(updateInsuranceGuideDto.guideNumber !== undefined && {
               guideNumber: this.normalizeGuideNumber(
                 updateInsuranceGuideDto.guideNumber,
+              ),
+            }),
+            ...(updateInsuranceGuideDto.operatorGuideNumber !== undefined && {
+              operatorGuideNumber: this.normalizeGuideNumber(
+                updateInsuranceGuideDto.operatorGuideNumber,
               ),
             }),
             ...(updateInsuranceGuideDto.authorizationPassword !== undefined && {

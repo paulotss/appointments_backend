@@ -127,10 +127,10 @@ describe('suggestedGuideNumber', () => {
     expect(suggestedGuideNumber(extracted)).toBe('322769287');
   });
 
-  it('falls back to the operator guide number when the provider number is missing', () => {
+  it('leaves the provider guide number empty when only the operator number was extracted', () => {
     const extracted = emptyExtractedGuide();
     extracted.guide.operatorGuideNumber = '794232414';
-    expect(suggestedGuideNumber(extracted)).toBe('794232414');
+    expect(suggestedGuideNumber(extracted)).toBeNull();
   });
 });
 

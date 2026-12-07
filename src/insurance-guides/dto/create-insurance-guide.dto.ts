@@ -1,6 +1,6 @@
 import { InsuranceGuideStatus } from '@prisma/client';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
@@ -52,13 +52,28 @@ export class CreateInsuranceGuideDto {
 
   @ApiPropertyOptional({
     example: '12345678901234567890',
-    description: 'Numero da guia (opcional e unico).',
+    description: 'Número da guia do prestador (opcional e único).',
   })
   @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(50)
   guideNumber?: string;
+
+  @ApiPropertyOptional({
+    example: '000123',
+    description: 'Número da guia atribuído pela operadora.',
+    type: String,
+    nullable: true,
+    maxLength: 20,
+  })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(20, {
+    message: 'O número da guia da operadora deve ter no máximo 20 caracteres.',
+  })
+  operatorGuideNumber?: string | null;
 
   @ApiPropertyOptional({
     example: 'ABC123',

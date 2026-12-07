@@ -525,6 +525,7 @@ model InsuranceGuide {
   patientId            Int                        @map("patient_id")
   healthProfessionalId Int                        @map("health_professional_id")
   guideNumber            String?                    @unique @map("guide_number") @db.VarChar(50)
+  operatorGuideNumber    String?                    @map("operator_guide_number") @db.VarChar(20)
   authorizationPassword  String?                    @map("authorization_password") @db.VarChar(20)
   authorizationDate      DateTime                   @map("authorization_date") @db.Date
   expirationDate         DateTime                   @map("expiration_date") @db.Date

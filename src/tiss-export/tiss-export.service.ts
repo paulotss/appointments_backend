@@ -119,7 +119,7 @@ export class TissExportService {
       const kind = this.resolveGuideKind(guide, errors, label);
       const guideNumber = guide.guideNumber?.trim() ?? '';
       if (!guideNumber) {
-        errors.push(`Guia ${label}: informe o número da guia.`);
+        errors.push(`Guia ${label}: informe o número da guia do prestador.`);
       }
 
       const card = guide.patient.insuranceCards.find(
@@ -191,6 +191,7 @@ export class TissExportService {
         id: guide.id,
         kind: kind ?? TissGuideType.sp_sadt,
         guideNumber,
+        operatorGuideNumber: guide.operatorGuideNumber?.trim() || null,
         cardNumber,
         authorizationDate: formatDateOnly(guide.authorizationDate),
         authorizationPassword: guide.authorizationPassword?.trim() || null,

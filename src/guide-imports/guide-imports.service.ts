@@ -71,6 +71,9 @@ export class GuideImportsService {
           ...(dto.guideNumber !== undefined && {
             guideNumber: dto.guideNumber,
           }),
+          ...(dto.operatorGuideNumber !== undefined && {
+            operatorGuideNumber: dto.operatorGuideNumber,
+          }),
           ...(dto.authorizationDate !== undefined && {
             authorizationDate: dto.authorizationDate,
           }),

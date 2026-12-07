@@ -95,6 +95,9 @@ function guiaConsulta(xml: XmlBuilder, payload: TissLotePayload, guide: TissGuid
       xml.leaf('registroANS', payload.plan.registroAns),
       xml.leaf('numeroGuiaPrestador', guide.guideNumber),
     ]),
+    ...(guide.operatorGuideNumber
+      ? [xml.leaf('numeroGuiaOperadora', guide.operatorGuideNumber)]
+      : []),
     xml.branch('dadosBeneficiario', [
       xml.leaf('numeroCarteira', guide.cardNumber),
       xml.leaf('atendimentoRN', TISS_ATENDIMENTO_RN),
@@ -130,6 +133,9 @@ function guiaSpSadt(xml: XmlBuilder, payload: TissLotePayload, guide: TissGuideD
       xml.leaf('numeroGuiaPrestador', guide.guideNumber),
     ]),
     xml.branch('dadosAutorizacao', [
+      ...(guide.operatorGuideNumber
+        ? [xml.leaf('numeroGuiaOperadora', guide.operatorGuideNumber)]
+        : []),
       xml.leaf('dataAutorizacao', guide.authorizationDate),
       ...(guide.authorizationPassword
         ? [xml.leaf('senha', guide.authorizationPassword)]

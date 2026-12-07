@@ -85,6 +85,27 @@ GUIA DE CONSULTA
     expect(extracted.guide.attendanceDate).toBe('2026-08-17');
   });
 
+  it('reads the operator field separately from the main guide number in SP/SADT', () => {
+    const transcript = [
+      'GUIA SP/SADT',
+      '2 Número da Guia do Prestador 000123',
+      '3 Número da Guia Principal 000456',
+    ].join('\n');
+    const withoutOperator = completeExtractedGuideFromTranscript(
+      emptyExtractedGuide(),
+      transcript,
+    );
+    expect(withoutOperator.guide.providerGuideNumber).toBe('000123');
+    expect(withoutOperator.guide.operatorGuideNumber).toBeNull();
+
+    const withOperator = completeExtractedGuideFromTranscript(
+      emptyExtractedGuide(),
+      transcript + '\n7 Número da Guia Atribuído pela Operadora 000789-A',
+    );
+    expect(withOperator.guide.providerGuideNumber).toBe('000123');
+    expect(withOperator.guide.operatorGuideNumber).toBe('000789-A');
+  });
+
   it('does not treat the form title as the health plan', () => {
     const extracted = completeExtractedGuideFromTranscript(
       emptyExtractedGuide(),
