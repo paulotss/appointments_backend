@@ -9,6 +9,7 @@ import {
   ClinicalAppointmentProcedureOrigin,
   ClinicalAppointmentStatus,
   ClinicalAppointmentType,
+  InsuranceGuideStatus,
   Prisma,
   ScheduleExceptionKind,
   TissGuideType,
@@ -122,6 +123,11 @@ export class InsuranceGuidesService {
         todayYmdSaoPaulo(),
         currentUser,
       );
+      if (createInsuranceGuideDto.status !== InsuranceGuideStatus.authorized) {
+        throw new BadRequestException(
+          'A guia precisa estar autorizada para registrar sessões finalizadas.',
+        );
+      }
     }
     const healthPlan = await this.ensureHealthPlanExists(
       createInsuranceGuideDto.healthPlanId,

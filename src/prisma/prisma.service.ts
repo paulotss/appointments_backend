@@ -15,7 +15,13 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     const pool = new Pool({ connectionString });
     const adapter = new PrismaPg(pool);
 
-    super({ adapter });
+    super({
+      adapter,
+      omit: {
+        patient: { saudeVianetPatientRef: true },
+        clinicalAppointment: { saudeVianetAppointmentRef: true },
+      },
+    });
   }
 
   async onModuleInit(): Promise<void> {

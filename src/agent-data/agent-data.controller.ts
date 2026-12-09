@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseIntPipe,
   Post,
@@ -24,6 +25,8 @@ import { AgentCreateClinicalAppointmentDto } from '../clinical-appointments/dto/
 import { ScheduleRulesService } from '../schedule-rules/schedule-rules.service';
 
 import { AgentDataService } from './agent-data.service';
+import { AgendaSyncService } from './agenda-sync.service';
+import { AgendaSyncCommitDto, AgendaSyncReviewDto } from './dto/agenda-sync.dto';
 import {
   AvailableSlotsAgentQueryDto,
   ListBillingBatchesAgentQueryDto,
@@ -55,6 +58,7 @@ export class AgentDataController {
     private readonly agentDataService: AgentDataService,
     private readonly scheduleRulesService: ScheduleRulesService,
     private readonly clinicalAppointmentsService: ClinicalAppointmentsService,
+    private readonly agendaSyncService: AgendaSyncService,
   ) {}
 
   @Get('overview')
@@ -273,5 +277,23 @@ export class AgentDataController {
     @CurrentUser() user: AuthPrincipal,
   ) {
     return this.clinicalAppointmentsService.createForAgent(dto, user);
+  }
+
+  @Get('agenda-sync/status')
+  agendaSyncStatus(@CurrentUser() user: AuthPrincipal) {
+    return this.agendaSyncService.status(user);
+  }
+
+  @Post('agenda-sync/preview')
+  @HttpCode(200)
+  previewAgendaSync(@Body() dto: AgendaSyncReviewDto) {
+    return this.agendaSyncService.preview(dto);
+  }
+
+  @Post('agenda-sync/commit')
+  @HttpCode(200)
+  @ServiceScopes(ServiceTokenScope.AGENT_DATA_READ, ServiceTokenScope.AGENT_DATA_WRITE)
+  commitAgendaSync(@Body() dto: AgendaSyncCommitDto, @CurrentUser() user: AuthPrincipal) {
+    return this.agendaSyncService.commit(dto, user);
   }
 }

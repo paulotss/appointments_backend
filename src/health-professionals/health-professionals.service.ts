@@ -398,14 +398,15 @@ export class HealthProfessionalsService {
     healthProfessionalId: number,
     scheduledAt: Date,
     endsAt: Date,
+    db: Prisma.TransactionClient = this.prisma,
   ) {
     const startYmd = todayYmdSaoPaulo(scheduledAt);
     const endYmd = todayYmdSaoPaulo(new Date(endsAt.getTime() - 1));
     const [weekly, exceptions] = await Promise.all([
-      this.prisma.professionalWeeklyBlock.findMany({
+      db.professionalWeeklyBlock.findMany({
         where: { healthProfessionalId },
       }),
-      this.prisma.professionalDayException.findMany({
+      db.professionalDayException.findMany({
         where: {
           healthProfessionalId,
           date: {

@@ -5,6 +5,7 @@ import { PatientPackagesModule } from '../patient-packages/patient-packages.modu
 import { ScheduleRulesModule } from '../schedule-rules/schedule-rules.module';
 import { AgentDataController } from './agent-data.controller';
 import { AgentDataService } from './agent-data.service';
+import { AgendaSyncService } from './agenda-sync.service';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { AgentDataService } from './agent-data.service';
     ScheduleRulesModule,
   ],
   controllers: [AgentDataController],
-  providers: [AgentDataService],
+  providers: [AgentDataService, AgendaSyncService],
   exports: [AgentDataService],
 })
 export class AgentDataModule {}

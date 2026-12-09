@@ -78,6 +78,23 @@ describe('InsuranceGuidesService guide numbers', () => {
     );
   });
 
+  it.each([undefined, 'pending', 'under_analysis'] as const)(
+    'rejects creating finished sessions when the guide status is %s',
+    async (status) => {
+      prisma.$transaction.mockImplementation(async (callback) => callback(prisma));
+      await expect(service.create({
+        healthPlanId: 1,
+        patientId: 2,
+        healthProfessionalId: 3,
+        executorCbosCode: '225125',
+        authorizationDate: '2024-01-01',
+        status,
+        procedures: [{ procedureId: 9, authorizedQuantity: 1, sessionDates: ['2024-01-01'] }],
+      }, undefined, { role: UserRole.ADMIN })).rejects.toThrow('precisa estar autorizada');
+      expect(prisma.insuranceGuide.create).not.toHaveBeenCalled();
+    },
+  );
+
   it('updates, clears and preserves the operator number independently of the provider number', async () => {
     const existing = {
       id: 10,

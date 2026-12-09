@@ -86,11 +86,11 @@ export class ScheduleRulesService {
     scheduledAt: Date;
     endsAt: Date;
     excludeAppointmentId?: number;
-  }): Promise<ScheduleRuleWarning[]> {
+  }, db: Prisma.TransactionClient = this.prisma): Promise<ScheduleRuleWarning[]> {
     const [rules, names, occupied] = await Promise.all([
-      this.loadSnapshots(params.healthProfessionalId, params.procedureIds),
-      this.loadProcedureNames(params.procedureIds),
-      this.occupiedCounts(params),
+      this.loadSnapshots(params.healthProfessionalId, params.procedureIds, db),
+      this.loadProcedureNames(params.procedureIds, db),
+      this.occupiedCounts(params, db),
     ]);
     return evaluateScheduleRules({
       scheduledAt: params.scheduledAt,
@@ -218,9 +218,10 @@ export class ScheduleRulesService {
   private async loadSnapshots(
     healthProfessionalId: number,
     procedureIds: number[],
+    db: Prisma.TransactionClient = this.prisma,
   ): Promise<ScheduleRuleSnapshot[]> {
     if (procedureIds.length === 0) return [];
-    const rules = await this.prisma.professionalScheduleRule.findMany({
+    const rules = await db.professionalScheduleRule.findMany({
       where: {
         healthProfessionalId,
         procedureId: { in: procedureIds },
@@ -242,10 +243,13 @@ export class ScheduleRulesService {
     }));
   }
 
-  private async loadProcedureNames(procedureIds: number[]) {
+  private async loadProcedureNames(
+    procedureIds: number[],
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     const names = new Map<number, string>();
     if (procedureIds.length === 0) return names;
-    const procedures = await this.prisma.procedure.findMany({
+    const procedures = await db.procedure.findMany({
       where: { id: { in: procedureIds } },
       select: { id: true, name: true },
     });
@@ -261,10 +265,10 @@ export class ScheduleRulesService {
     scheduledAt: Date;
     endsAt: Date;
     excludeAppointmentId?: number;
-  }) {
+  }, db: Prisma.TransactionClient = this.prisma) {
     const counts = new Map<number, number>();
     if (params.procedureIds.length === 0) return counts;
-    const appointments = await this.prisma.clinicalAppointment.findMany({
+    const appointments = await db.clinicalAppointment.findMany({
       where: {
         healthProfessionalId: params.healthProfessionalId,
         status: { in: STATUSES_THAT_OCCUPY },

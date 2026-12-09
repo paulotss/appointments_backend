@@ -10,6 +10,7 @@ import {
   ClinicalAppointmentProcedureOrigin,
   ClinicalAppointmentStatus,
   ClinicalAppointmentType,
+  InsuranceGuideStatus,
   PatientPackageStatus,
   Prisma,
   UserRole,
@@ -44,6 +45,11 @@ const STATUSES_THAT_RESERVE: ClinicalAppointmentStatus[] = [
   ClinicalAppointmentStatus.waiting,
   ClinicalAppointmentStatus.attended,
 ];
+
+type AgendaSyncWrite = {
+  tx: Prisma.TransactionClient;
+  sourceRef: string;
+};
 
 const appointmentInclude = {
   patient: true,
@@ -149,21 +155,27 @@ export class ClinicalAppointmentsService {
     return user.healthProfessionalId;
   }
 
-  async create(createDto: CreateClinicalAppointmentDto, user: AuthPrincipal) {
+  async create(
+    createDto: CreateClinicalAppointmentDto,
+    user: AuthPrincipal,
+    sync?: AgendaSyncWrite,
+  ) {
     if (!isServicePrincipal(user) && user.role === UserRole.PROFESSIONAL) {
       createDto.healthProfessionalId = this.requireProfessionalId(user);
     }
-    await this.ensurePatientExists(createDto.patientId);
-    await this.ensureHealthProfessionalExists(createDto.healthProfessionalId);
+    const db = sync?.tx ?? this.prisma;
+    await this.ensurePatientExists(createDto.patientId, db);
+    await this.ensureHealthProfessionalExists(createDto.healthProfessionalId, db);
 
     const status = createDto.status ?? ClinicalAppointmentStatus.marked;
     const scheduledAt = new Date(createDto.scheduledAt);
     const endsAt = new Date(createDto.endsAt);
     this.ensureValidInterval(scheduledAt, endsAt);
-    await this.healthProfessionalsService.assertSlotAvailable(
+    await this.assertSlotAvailable(
       createDto.healthProfessionalId,
       scheduledAt,
       endsAt,
+      db,
     );
 
     const resolved = await this.resolveProcedureLines({
@@ -175,9 +187,10 @@ export class ClinicalAppointmentsService {
       benefitUses: createDto.benefitUses ?? [],
       onYmd: todayYmdSaoPaulo(scheduledAt),
       consumeNow: status === ClinicalAppointmentStatus.finished,
+      db,
     });
 
-    return this.prisma.$transaction(async (tx) => {
+    const persist = async (tx: Prisma.TransactionClient) => {
       const appointment = await tx.clinicalAppointment.create({
         data: {
           patientId: createDto.patientId,
@@ -187,6 +200,7 @@ export class ClinicalAppointmentsService {
           status,
           type: resolved.type,
           notes: createDto.notes,
+          ...(sync && { saudeVianetAppointmentRef: sync.sourceRef }),
           insuranceGuides: {
             create: resolved.insuranceGuideIds.map((insuranceGuideId) => ({
               insuranceGuideId,
@@ -218,7 +232,17 @@ export class ClinicalAppointmentsService {
         where: { id: appointment.id },
         include: appointmentInclude,
       });
-    });
+    };
+    return sync ? persist(sync.tx) : this.prisma.$transaction(persist);
+  }
+
+  assertSlotAvailable(
+    healthProfessionalId: number,
+    start: Date,
+    end: Date,
+    db?: Prisma.TransactionClient,
+  ) {
+    return this.healthProfessionalsService.assertSlotAvailable(healthProfessionalId, start, end, db);
   }
 
   async checkScheduleRules(dto: CheckScheduleRulesDto, user: JwtPayload) {
@@ -584,6 +608,7 @@ export class ClinicalAppointmentsService {
     consumeNow: boolean;
     excludeAppointmentId?: number;
     alreadyAssociatedGuideIds?: number[];
+    db?: Prisma.TransactionClient;
   }): Promise<{
     lines: ProcedureLine[];
     type: ClinicalAppointmentType;
@@ -645,7 +670,7 @@ export class ClinicalAppointmentsService {
             patientId: params.patientId,
             healthProfessionalId: params.healthProfessionalId,
             alreadyAssociatedIds: params.alreadyAssociatedGuideIds,
-          })
+          }, params.db)
         : [];
 
     const lines: ProcedureLine[] = [
@@ -1046,9 +1071,9 @@ export class ClinicalAppointmentsService {
     patientId: number;
     healthProfessionalId: number;
     alreadyAssociatedIds?: number[];
-  }): Promise<GuideForAppointment[]> {
+  }, db: Prisma.TransactionClient = this.prisma): Promise<GuideForAppointment[]> {
     const alreadyAssociated = new Set(params.alreadyAssociatedIds ?? []);
-    const guides = await this.prisma.insuranceGuide.findMany({
+    const guides = await db.insuranceGuide.findMany({
       where: { id: { in: params.insuranceGuideIds } },
       include: guideForAppointmentInclude,
     });
@@ -1100,6 +1125,21 @@ export class ClinicalAppointmentsService {
     tx: Prisma.TransactionClient,
     guides: GuideForAppointment[],
   ) {
+    if (guides.length === 0) return;
+    const ids = guides.map((guide) => guide.id).sort((a, b) => a - b);
+    await tx.$queryRaw`
+      SELECT id FROM "insurance_guides"
+      WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE
+    `;
+    const unauthorized = await tx.insuranceGuide.findFirst({
+      where: { id: { in: ids }, status: { not: InsuranceGuideStatus.authorized } },
+      select: { id: true },
+    });
+    if (unauthorized) {
+      throw new BadRequestException(
+        `A guia #${unauthorized.id} precisa estar autorizada para finalizar o agendamento.`,
+      );
+    }
     for (const guide of guides) {
       await this.consumeGuideProcedures(
         tx,
@@ -1274,8 +1314,8 @@ export class ClinicalAppointmentsService {
     }
   }
 
-  private async ensurePatientExists(patientId: number) {
-    const patient = await this.prisma.patient.findUnique({
+  private async ensurePatientExists(patientId: number, db: Prisma.TransactionClient = this.prisma) {
+    const patient = await db.patient.findUnique({
       where: { id: patientId },
     });
 
@@ -1284,8 +1324,8 @@ export class ClinicalAppointmentsService {
     }
   }
 
-  private async ensureHealthProfessionalExists(healthProfessionalId: number) {
-    const professional = await this.prisma.healthProfessional.findUnique({
+  private async ensureHealthProfessionalExists(healthProfessionalId: number, db: Prisma.TransactionClient = this.prisma) {
+    const professional = await db.healthProfessional.findUnique({
       where: { id: healthProfessionalId },
     });
 

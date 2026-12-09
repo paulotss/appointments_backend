@@ -453,6 +453,7 @@ model Patient {
   email                String?               @db.VarChar(150)
   birthDate            DateTime?             @map("birth_date") @db.Date
   cpf                  String?               @unique @db.VarChar(11)
+  saudeVianetPatientRef String?              @unique @map("saude_vianet_patient_ref") @db.VarChar(80)
   insuranceCards       InsuranceCard[]
   insuranceGuides      InsuranceGuide[]
   clinicalAppointments ClinicalAppointment[]
@@ -595,6 +596,7 @@ model ClinicalAppointment {
   status               ClinicalAppointmentStatus      @default(marked)
   type                 ClinicalAppointmentType
   notes                String?                        @db.Text
+  saudeVianetAppointmentRef String?                   @unique @map("saude_vianet_appointment_ref") @db.VarChar(80)
   patient              Patient                        @relation(fields: [patientId], references: [id], onDelete: Restrict)
   healthProfessional   HealthProfessional             @relation(fields: [healthProfessionalId], references: [id], onDelete: Restrict)
   insuranceGuides      ClinicalAppointmentGuide[]
