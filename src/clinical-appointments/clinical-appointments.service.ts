@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -220,7 +221,7 @@ export class ClinicalAppointmentsService {
       });
 
       if (status === ClinicalAppointmentStatus.finished) {
-        await this.consumeGuides(tx, resolved.guides);
+        await this.consumeGuideSessions(tx, resolved.guides);
         await this.consumePackageItems(tx, resolved.packageItemIds);
         await this.consumeBenefitEntitlements(
           tx,
@@ -493,6 +494,7 @@ export class ClinicalAppointmentsService {
     );
 
     return this.prisma.$transaction(async (tx) => {
+      await this.ensureCurrentStatus(tx, id, existing.status);
       if (oldConsumeKey && oldConsumeKey !== nextConsumeKey) {
         await this.releaseGuides(tx, existingGuidesForConsume);
         await this.releasePackageItems(tx, existingPackageItemIds);
@@ -542,7 +544,7 @@ export class ClinicalAppointmentsService {
       });
 
       if (nextConsumeKey && oldConsumeKey !== nextConsumeKey) {
-        await this.consumeGuides(tx, resolved.guides);
+        await this.consumeGuideSessions(tx, resolved.guides);
         await this.consumePackageItems(tx, resolved.packageItemIds);
         await this.consumeBenefitEntitlements(
           tx,
@@ -575,6 +577,7 @@ export class ClinicalAppointmentsService {
       .map((item) => item.benefitEntitlementId as number);
 
     return this.prisma.$transaction(async (tx) => {
+      await this.ensureCurrentStatus(tx, id, existing.status);
       const key = this.consumeKey(
         existing.status,
         existing.insuranceGuides.map((item) => item.insuranceGuide),
@@ -595,6 +598,21 @@ export class ClinicalAppointmentsService {
         include: appointmentInclude,
       });
     });
+  }
+
+  private async ensureCurrentStatus(
+    tx: Prisma.TransactionClient,
+    id: number,
+    expected: ClinicalAppointmentStatus,
+  ) {
+    await tx.$queryRaw`SELECT id FROM "clinical_appointments" WHERE id = ${id} FOR UPDATE`;
+    const current = await tx.clinicalAppointment.findUnique({
+      where: { id },
+      select: { status: true },
+    });
+    if (current?.status !== expected) {
+      throw new ConflictException('O status do agendamento mudou. Consulte a agenda novamente.');
+    }
   }
 
   private async resolveProcedureLines(params: {
@@ -1121,9 +1139,9 @@ export class ClinicalAppointmentsService {
     return guides.sort((a, b) => a.id - b.id);
   }
 
-  private async consumeGuides(
+  async consumeGuideSessions(
     tx: Prisma.TransactionClient,
-    guides: GuideForAppointment[],
+    guides: ReadonlyArray<{ id: number; procedures: ReadonlyArray<{ procedureId: number }> }>,
   ) {
     if (guides.length === 0) return;
     const ids = guides.map((guide) => guide.id).sort((a, b) => a - b);

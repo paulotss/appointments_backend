@@ -26,7 +26,9 @@ import { ScheduleRulesService } from '../schedule-rules/schedule-rules.service';
 
 import { AgentDataService } from './agent-data.service';
 import { AgendaSyncService } from './agenda-sync.service';
+import { AgendaStatusSyncService } from './agenda-status-sync.service';
 import { AgendaSyncCommitDto, AgendaSyncReviewDto } from './dto/agenda-sync.dto';
+import { AgendaStatusCommitDto, AgendaStatusDayDto, AgendaStatusReviewDto } from './dto/agenda-status-sync.dto';
 import {
   AvailableSlotsAgentQueryDto,
   ListBillingBatchesAgentQueryDto,
@@ -59,6 +61,7 @@ export class AgentDataController {
     private readonly scheduleRulesService: ScheduleRulesService,
     private readonly clinicalAppointmentsService: ClinicalAppointmentsService,
     private readonly agendaSyncService: AgendaSyncService,
+    private readonly agendaStatusSyncService: AgendaStatusSyncService,
   ) {}
 
   @Get('overview')
@@ -295,5 +298,23 @@ export class AgentDataController {
   @ServiceScopes(ServiceTokenScope.AGENT_DATA_READ, ServiceTokenScope.AGENT_DATA_WRITE)
   commitAgendaSync(@Body() dto: AgendaSyncCommitDto, @CurrentUser() user: AuthPrincipal) {
     return this.agendaSyncService.commit(dto, user);
+  }
+
+  @Get('agenda-sync/reconciliation')
+  listAgendaReconciliation(@Query() dto: AgendaStatusDayDto, @CurrentUser() user: AuthPrincipal) {
+    return this.agendaStatusSyncService.list(dto.date, user);
+  }
+
+  @Post('agenda-sync/reconciliation/preview')
+  @HttpCode(200)
+  previewAgendaStatus(@Body() dto: AgendaStatusReviewDto, @CurrentUser() user: AuthPrincipal) {
+    return this.agendaStatusSyncService.preview(dto, user);
+  }
+
+  @Post('agenda-sync/reconciliation/commit')
+  @HttpCode(200)
+  @ServiceScopes(ServiceTokenScope.AGENT_DATA_READ, ServiceTokenScope.AGENT_DATA_WRITE)
+  commitAgendaStatus(@Body() dto: AgendaStatusCommitDto, @CurrentUser() user: AuthPrincipal) {
+    return this.agendaStatusSyncService.commit(dto, user);
   }
 }

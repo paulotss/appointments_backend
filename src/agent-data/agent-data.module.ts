@@ -6,6 +6,7 @@ import { ScheduleRulesModule } from '../schedule-rules/schedule-rules.module';
 import { AgentDataController } from './agent-data.controller';
 import { AgentDataService } from './agent-data.service';
 import { AgendaSyncService } from './agenda-sync.service';
+import { AgendaStatusSyncService } from './agenda-status-sync.service';
 
 @Module({
   imports: [
@@ -15,7 +16,7 @@ import { AgendaSyncService } from './agenda-sync.service';
     ScheduleRulesModule,
   ],
   controllers: [AgentDataController],
-  providers: [AgentDataService, AgendaSyncService],
+  providers: [AgentDataService, AgendaSyncService, AgendaStatusSyncService],
   exports: [AgentDataService],
 })
 export class AgentDataModule {}
